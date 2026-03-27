@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FBM NET Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f9;font-size:13px;color:#222}
+
+.topbar{background:#2e75b6;color:white;padding:11px 20px}
+.topbar-title{font-size:15px;font-weight:700}
+.topbar-sub{font-size:11px;opacity:0.75;margin-top:2px}
+
+.mode-bar{background:white;border-bottom:2px solid #e0e0e0;padding:0 20px;display:flex}
+.mode-tab{padding:12px 22px;font-size:13px;font-weight:600;color:#777;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all 0.15s;display:flex;align-items:center;gap:7px}
+.mode-tab:hover{color:#2e75b6}
+.mode-tab.active{color:#2e75b6;border-bottom-color:#2e75b6}
+
+.rate-bar{background:#f9fbff;border-bottom:1px solid #e0e8f4;padding:8px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctrl-box{display:flex;align-items:center;gap:6px;background:white;border:1px solid #cdd8e8;border-radius:4px;padding:5px 10px}
+.ctrl-box label{font-size:11px;color:#888;white-space:nowrap;font-weight:500}
+.ctrl-box input{border:none;outline:none;width:54px;font-size:12px;font-weight:700;color:#1a3a6b;background:transparent;-moz-appearance:textfield}
+.ctrl-box input::-webkit-outer-spin-button,.ctrl-box input::-webkit-inner-spin-button{-webkit-appearance:none}
+.rate-label{font-size:11px;color:#aaa;margin-right:4px}
+
+.act-btn{border-radius:4px;border:1px solid #ccc;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s}
+.btn-blue{background:#2e75b6;color:white;border-color:#2e75b6}.btn-blue:hover{background:#1a5a9a}
+.btn-green{background:#e8f5e9;color:#2e7d32;border-color:#a5d6a7}.btn-green:hover{background:#c8e6c9}
+.btn-green:disabled{opacity:0.4;cursor:not-allowed}
+.btn-grey{background:#f5f5f5;color:#555;border-color:#ccc}.btn-grey:hover{background:#e9e9e9}
+.btn-red{background:#fdecea;color:#b71c1c;border-color:#ef9a9a}.btn-red:hover{background:#ffcdd2}
+
+.panel{display:none;padding:16px 20px}.panel.active{display:block}
+
+.upload-zone{border:2px dashed #9ec5e8;border-radius:8px;background:#f0f7ff;padding:32px 20px;text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:14px}
+.upload-zone:hover,.upload-zone.over{border-color:#2e75b6;background:#e0f0ff}
+.upload-zone input{display:none}
+.uz-icon{font-size:2.2rem;margin-bottom:8px}
+.uz-title{font-size:14px;font-weight:700;color:#1a3a6b;margin-bottom:4px}
+.uz-sub{font-size:12px;color:#888}
+.upload-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+
+.manual-top{display:flex;align-items:flex-end;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.field-group{display:flex;flex-direction:column;gap:4px}
+.field-group label{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:0.05em}
+.field-group input{border:1px solid #cdd8e8;border-radius:4px;padding:7px 10px;font-size:13px;font-weight:600;color:#1a3a6b;width:180px;outline:none;background:white}
+.field-group input:focus{border-color:#2e75b6;box-shadow:0 0 0 2px rgba(46,117,182,0.12)}
+.field-group input.price-inp{width:110px}
+.manual-tbl-wrap{background:white;border:1px solid #dde3ec;border-radius:6px;overflow:hidden;margin-bottom:14px}
+.manual-tbl-wrap table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.manual-tbl-wrap thead th{background:#c6efce;padding:8px 12px;font-size:10px;font-weight:700;color:#1a3a1a;letter-spacing:0.07em;text-transform:uppercase;border:1px solid #b0d9b0}
+.manual-tbl-wrap tbody td{padding:0;border:1px solid #efefef}
+.manual-tbl-wrap tbody tr:hover{background:#f5f9ff}
+.cell-inp{width:100%;border:none;outline:none;padding:8px 10px;font-size:12px;font-weight:500;color:#333;background:transparent;-moz-appearance:textfield}
+.cell-inp::-webkit-outer-spin-button,.cell-inp::-webkit-inner-spin-button{-webkit-appearance:none}
+.cell-inp:focus{background:#eef5ff}
+.del-btn{background:none;border:none;color:#ef9a9a;cursor:pointer;padding:6px 10px;font-size:14px}
+.del-btn:hover{color:#b71c1c}
+.add-row-btn{width:100%;background:#f9fdfb;border:none;border-top:1px solid #e0e0e0;padding:9px;font-size:12px;font-weight:600;color:#2e7d32;cursor:pointer}
+.add-row-btn:hover{background:#e8f5e9}
+
+.summary{display:none;background:#f0f7ff;border:1px solid #cdd8e8;border-radius:6px;padding:10px 16px;margin-bottom:12px;gap:20px;flex-wrap:wrap}
+.summary.show{display:flex}
+.s-item{font-size:12px;color:#555}
+.s-item strong{color:#1a3a6b;font-weight:700}
+.s-pos strong{color:#2e7d32}
+.s-neg strong{color:#c0392b}
+
+/* ── RESIZABLE TABLE ── */
+.table-wrap{background:white;border:1px solid #dde3ec;border-radius:6px;overflow:hidden}
+.table-scroll{overflow-x:auto;width:100%}
+
+#res-table{border-collapse:collapse;font-size:12px;table-layout:fixed;width:100%}
+#res-table thead th{
+  background:#c6efce;
+  padding:9px 20px 9px 12px;
+  text-align:left;
+  font-size:10px;font-weight:700;
+  color:#1a3a1a;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  border:1px solid #b0d9b0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  position:relative;
+  user-select:none;
+}
+#res-table tbody tr{border-bottom:1px solid #f0f0f0}
+#res-table tbody tr:nth-child(even){background:#fafafa}
+#res-table tbody tr:hover{background:#f0f7ff}
+#res-table tbody td{
+  padding:8px 12px;
+  border:1px solid #efefef;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  color:#333;
+}
+
+/* drag handle */
+.col-resizer{
+  position:absolute;
+  right:0; top:0;
+  width:6px; height:100%;
+  cursor:col-resize;
+  background:transparent;
+  z-index:5;
+}
+.col-resizer:hover{ background:rgba(46,117,182,0.4); }
+.col-resizer.dragging{ background:#2e75b6; }
+
+.td-num{color:#aaa;text-align:center}
+.td-sku{font-weight:700;color:#1a3a6b}
+.td-price{font-weight:700;color:#1a3a6b}
+.td-fee{color:#c0392b}
+.td-post{color:#555}
+.td-total{font-weight:700}
+.td-pos{font-weight:700;color:#2e7d32}
+.td-neg{font-weight:700;color:#c0392b}
+
+.empty-state{text-align:center;padding:40px 20px;color:#bbb}
+.empty-state .ei{font-size:2rem;margin-bottom:8px}
+.empty-state p{font-size:13px}
+
+.toast{position:fixed;bottom:18px;right:20px;background:#1a3a6b;color:white;padding:9px 18px;border-radius:5px;font-size:12px;font-weight:600;z-index:9999;opacity:0;transform:translateY(10px);transition:all 0.22s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{background:#2e7d32}
+.toast.err{background:#c0392b}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">FBM NET Calculator</div>
+  <div class="topbar-sub">Asin / SKU · Price · Vat · Referral Fee · Product Cost · Postage · Total Cost · Revenue</div>
+</div>
+
+<div class="mode-bar">
+  <div class="mode-tab active" onclick="setMode('upload',this)"><span>📂</span> Upload File</div>
+  <div class="mode-tab" onclick="setMode('manual',this)"><span>✏️</span> Manual Entry</div>
+</div>
+
+<div class="rate-bar">
+  <span class="rate-label">Rates:</span>
+  <div class="ctrl-box"><label>Postage £</label><input type="number" id="c-post" value="2.89" step="0.01" min="0" oninput="recalc()"></div>
+  <div class="ctrl-box"><label>VAT %</label><input type="number" id="c-vat" value="20" step="0.1" min="0" oninput="recalc()"></div>
+  <div class="ctrl-box"><label>Referral %</label><input type="number" id="c-ref" value="18" step="0.1" min="0" oninput="recalc()"></div>
+  <div class="ctrl-box"><label>Product Cost %</label><input type="number" id="c-cost" value="20" step="0.1" min="0" oninput="recalc()"></div>
+</div>
+
+<!-- UPLOAD PANEL -->
+<div class="panel active" id="panel-upload">
+  <div class="upload-zone" id="drop-zone"
+    onclick="document.getElementById('up-file').click()"
+    ondragover="dzOver(event)" ondragleave="dzOut()" ondrop="dzDrop(event)">
+    <input type="file" id="up-file" accept=".xlsx,.xls,.csv" onchange="loadFile(this)">
+    <div class="uz-icon">📂</div>
+    <div class="uz-title">Click or Drag & Drop your Excel / CSV file here</div>
+    <div class="uz-sub">ASIN / SKU column + Price column irundha போதும்</div>
+  </div>
+  <div class="upload-actions">
+    <button class="act-btn btn-green" id="btn-exp-up" onclick="exportXL()" disabled>⬇ Export Excel</button>
+    <button class="act-btn btn-grey" onclick="dlSample()">⬇ Sample File</button>
+    <button class="act-btn btn-red" onclick="clearUpload()">✕ Clear</button>
+  </div>
+</div>
+
+<!-- MANUAL PANEL -->
+<div class="panel" id="panel-manual">
+  <div class="manual-top">
+    <div class="field-group">
+      <label>Asin / SKU</label>
+      <input type="text" id="m-sku" placeholder="e.g. B08XYZ1234" onkeydown="if(event.key==='Enter')addRow()">
+    </div>
+    <div class="field-group">
+      <label>Price £</label>
+      <input type="number" class="price-inp" id="m-price" placeholder="0.00" step="0.01" min="0" onkeydown="if(event.key==='Enter')addRow()">
+    </div>
+    <button class="act-btn btn-blue" onclick="addRow()">+ Add Row</button>
+    <div style="flex:1"></div>
+    <button class="act-btn btn-green" id="btn-exp-man" onclick="exportXL()" disabled>⬇ Export Excel</button>
+    <button class="act-btn btn-red" onclick="clearManual()">✕ Clear All</button>
+  </div>
+  <div class="manual-tbl-wrap">
+    <table>
+      <thead><tr><th style="width:40px">#</th><th>Asin / SKU</th><th>Price £</th><th style="width:40px"></th></tr></thead>
+      <tbody id="man-input-body">
+        <tr><td colspan="4" style="text-align:center;padding:18px;color:#bbb;font-size:12px">SKU + Price enter panni Add Row click pannunga</td></tr>
+      </tbody>
+    </table>
+    <button class="add-row-btn" onclick="addRow()">+ Add Another Row</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div style="padding:0 20px 24px" id="results-wrap">
+  <div class="summary" id="summary">
+    <div class="s-item">Total: <strong id="s-total">0</strong></div>
+    <div class="s-item">Avg Price: <strong id="s-price">£0</strong></div>
+    <div class="s-item">Avg Total Cost: <strong id="s-cost">£0</strong></div>
+    <div class="s-item s-pos">Avg Net Profit: <strong id="s-profit">£0</strong></div>
+    <div class="s-item s-pos">Profitable: <strong id="s-pos">0</strong></div>
+    <div class="s-item s-neg">Loss: <strong id="s-neg">0</strong></div>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table id="res-table">
+        <colgroup id="res-colgroup">
+          <col style="width:50px">
+          <col style="width:150px">
+          <col style="width:100px">
+          <col style="width:110px">
+          <col style="width:150px">
+          <col style="width:150px">
+          <col style="width:100px">
+          <col style="width:110px">
+          <col style="width:100px">
+          <col style="width:110px">
+          <col style="width:90px">
+        </colgroup>
+        <thead>
+          <tr id="res-thead-row">
+            <th data-col="0">#<div class="col-resizer" data-col="0"></div></th>
+            <th data-col="1">Asin / SKU<div class="col-resizer" data-col="1"></div></th>
+            <th data-col="2">Price £<div class="col-resizer" data-col="2"></div></th>
+            <th data-col="3" id="h-vat">Vat (20%) £<div class="col-resizer" data-col="3"></div></th>
+            <th data-col="4" id="h-ref">Referral Fee (18%) £<div class="col-resizer" data-col="4"></div></th>
+            <th data-col="5" id="h-cost">Product Cost (20%) £<div class="col-resizer" data-col="5"></div></th>
+            <th data-col="6">Postage £<div class="col-resizer" data-col="6"></div></th>
+            <th data-col="7">Total Cost £<div class="col-resizer" data-col="7"></div></th>
+            <th data-col="8">Revenue £<div class="col-resizer" data-col="8"></div></th>
+            <th data-col="9">Net Profit £<div class="col-resizer" data-col="9"></div></th>
+            <th data-col="10">Margin %</th>
+          </tr>
+        </thead>
+        <tbody id="res-body">
+          <tr><td colspan="11"><div class="empty-state">
+            <div class="ei">📊</div>
+            <p>Upload file pannunga or manual entry pannunga — results here show aagum</p>
+          </div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──
+let uploadRows = [], manualRows = [], currentMode = 'upload', manRowId = 0;
+
+// ── UTILS ──
+const $=id=>document.getElementById(id);
+function toast(msg,type='ok'){const t=$('toast');t.textContent=msg;t.className='toast '+type+' show';setTimeout(()=>t.className='toast',2600)}
+function f(n){return '£'+Math.abs(n).toFixed(2)}
+function col(row,...keys){const k=Object.keys(row).find(c=>keys.some(k=>c.toLowerCase().replace(/[\s_\/\-]/g,'').includes(k.toLowerCase().replace(/[\s_\/\-]/g,''))));return k?String(row[k]).trim():''}
+
+// ── MODE ──
+function setMode(mode,el){
+  currentMode=mode;
+  document.querySelectorAll('.mode-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  $('panel-upload').classList.toggle('active',mode==='upload');
+  $('panel-manual').classList.toggle('active',mode==='manual');
+  recalc();
+}
+
+// ── DRAG ZONE ──
+function dzOver(e){e.preventDefault();$('drop-zone').classList.add('over')}
+function dzOut(){$('drop-zone').classList.remove('over')}
+function dzDrop(e){e.preventDefault();dzOut();if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0])}
+function loadFile(inp){if(inp.files[0])processFile(inp.files[0])}
+
+function processFile(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:'binary'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const data=XLSX.utils.sheet_to_json(ws,{defval:''});
+    if(!data.length){toast('File empty-a iruku!','err');return}
+    uploadRows=data.map(r=>({
+      sku:col(r,'asin','sku','asinsku','id','code','item','product')||Object.values(r)[0]||'',
+      price:parseFloat(col(r,'price','listingprice','sellingprice','sell'))||0,
+    })).filter(r=>r.sku||r.price>0);
+    $('btn-exp-up').disabled=false;
+    recalc();
+    toast(`${uploadRows.length} records loaded ✓`);
+  };
+  r.readAsBinaryString(file);
+}
+
+function clearUpload(){
+  uploadRows=[];$('btn-exp-up').disabled=true;$('up-file').value='';recalc();toast('Cleared','err');
+}
+
+// ── MANUAL ──
+function addRow(){
+  const sku=($('m-sku').value||'').trim();
+  const price=parseFloat($('m-price').value)||0;
+  if(!sku&&!price){toast('SKU or Price enter pannunga!','err');return}
+  manRowId++;manualRows.push({id:manRowId,sku,price});
+  $('m-sku').value='';$('m-price').value='';$('m-sku').focus();
+  renderManInputs();$('btn-exp-man').disabled=false;recalc();
+}
+function delManRow(id){manualRows=manualRows.filter(r=>r.id!==id);renderManInputs();if(!manualRows.length)$('btn-exp-man').disabled=true;recalc()}
+function updMan(id,field,val){const r=manualRows.find(r=>r.id===id);if(r){r[field]=field==='price'?parseFloat(val)||0:val;recalc()}}
+function renderManInputs(){
+  if(!manualRows.length){$('man-input-body').innerHTML='<tr><td colspan="4" style="text-align:center;padding:18px;color:#bbb;font-size:12px">SKU + Price enter panni Add Row click pannunga</td></tr>';return}
+  $('man-input-body').innerHTML=manualRows.map((r,i)=>`<tr>
+    <td style="text-align:center;color:#aaa;font-size:11px;padding:6px 8px">${i+1}</td>
+    <td><input class="cell-inp" type="text" value="${r.sku}" placeholder="ASIN/SKU" oninput="updMan(${r.id},'sku',this.value)"></td>
+    <td><input class="cell-inp" type="number" value="${r.price||''}" placeholder="0.00" step="0.01" min="0" oninput="updMan(${r.id},'price',this.value)"></td>
+    <td style="text-align:center"><button class="del-btn" onclick="delManRow(${r.id})">✕</button></td>
+  </tr>`).join('');
+}
+function clearManual(){manualRows=[];manRowId=0;renderManInputs();$('btn-exp-man').disabled=true;recalc();toast('Cleared','err')}
+
+// ── RECALC ──
+function recalc(){
+  const post=parseFloat($('c-post').value)||2.89;
+  const vatR=parseFloat($('c-vat').value)||20;
+  const refR=parseFloat($('c-ref').value)||18;
+  const cstR=parseFloat($('c-cost').value)||20;
+
+  $('h-vat').childNodes[0].nodeValue=`Vat (${vatR}%) £`;
+  $('h-ref').childNodes[0].nodeValue=`Referral Fee (${refR}%) £`;
+  $('h-cost').childNodes[0].nodeValue=`Product Cost (${cstR}%) £`;
+
+  const source=currentMode==='upload'?uploadRows:manualRows;
+  if(!source.length){
+    $('res-body').innerHTML='<tr><td colspan="11"><div class="empty-state"><div class="ei">📊</div><p>Upload file pannunga or manual entry pannunga — results here show aagum</p></div></td></tr>';
+    $('summary').classList.remove('show');return;
+  }
+
+  let sumP=0,sumC=0,sumN=0,pos=0,neg=0;
+  const calc=source.map(r=>{
+    const vat=r.price*(vatR/100),ref=r.price*(refR/100),cst=r.price*(cstR/100);
+    const total=vat+ref+cst+post,net=r.price-total;
+    const margin=r.price>0?((net/r.price)*100).toFixed(1):'0.0';
+    sumP+=r.price;sumC+=total;sumN+=net;
+    if(net>=0)pos++;else neg++;
+    return{...r,vat,ref,cst,post,total,net,margin};
+  });
+
+  const n=calc.length;
+  $('s-total').textContent=n;
+  $('s-price').textContent=f(sumP/n);
+  $('s-cost').textContent=f(sumC/n);
+  $('s-profit').textContent=(sumN/n<0?'-':'')+f(sumN/n);
+  $('s-pos').textContent=pos;
+  $('s-neg').textContent=neg;
+  $('summary').classList.add('show');
+
+  $('res-body').innerHTML=calc.map((r,i)=>`<tr>
+    <td class="td-num">${i+1}</td>
+    <td class="td-sku">${r.sku||'—'}</td>
+    <td class="td-price">${f(r.price)}</td>
+    <td class="td-fee">${f(r.vat)}</td>
+    <td class="td-fee">${f(r.ref)}</td>
+    <td class="td-fee">${f(r.cst)}</td>
+    <td class="td-post">${f(r.post)}</td>
+    <td class="td-total">${f(r.total)}</td>
+    <td class="td-price">${f(r.price)}</td>
+    <td class="${r.net>=0?'td-pos':'td-neg'}">${r.net<0?'-':''}${f(r.net)}</td>
+    <td class="${r.net>=0?'td-pos':'td-neg'}">${r.margin}%</td>
+  </tr>`).join('');
+
+  window._calcData=calc;
+}
+
+// ── COLUMN RESIZE ──
+(function(){
+  let dragging=false, startX=0, colIdx=0, startW=0;
+
+  document.addEventListener('mousedown', e=>{
+    const handle=e.target.closest('.col-resizer');
+    if(!handle) return;
+    dragging=true;
+    colIdx=parseInt(handle.dataset.col);
+    startX=e.clientX;
+    const cols=document.querySelectorAll('#res-colgroup col');
+    startW=cols[colIdx]?cols[colIdx].offsetWidth:100;
+    // get actual th width
+    const ths=document.querySelectorAll('#res-table thead th');
+    if(ths[colIdx]) startW=ths[colIdx].offsetWidth;
+    handle.classList.add('dragging');
+    document.body.style.cursor='col-resize';
+    document.body.style.userSelect='none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e=>{
+    if(!dragging) return;
+    const diff=e.clientX-startX;
+    const newW=Math.max(50, startW+diff);
+    const cols=document.querySelectorAll('#res-colgroup col');
+    if(cols[colIdx]) cols[colIdx].style.width=newW+'px';
+  });
+
+  document.addEventListener('mouseup', e=>{
+    if(!dragging) return;
+    dragging=false;
+    document.body.style.cursor='';
+    document.body.style.userSelect='';
+    document.querySelectorAll('.col-resizer.dragging').forEach(h=>h.classList.remove('dragging'));
+  });
+})();
+
+// ── EXPORT ──
+function exportXL(){
+  if(!window._calcData||!window._calcData.length) return;
+  const vatR=parseFloat($('c-vat').value)||20;
+  const refR=parseFloat($('c-ref').value)||18;
+  const cstR=parseFloat($('c-cost').value)||20;
+  const hdr=['#','Asin / SKU','Price £',`Vat (${vatR}%) £`,`Referral Fee (${refR}%) £`,`Product Cost (${cstR}%) £`,'Postage £','Total Cost £','Revenue £','Net Profit £','Margin %'];
+  const body=window._calcData.map((r,i)=>[i+1,r.sku,r.price.toFixed(2),r.vat.toFixed(2),r.ref.toFixed(2),r.cst.toFixed(2),r.post.toFixed(2),r.total.toFixed(2),r.price.toFixed(2),r.net.toFixed(2),r.margin+'%']);
+  const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([hdr,...body]);
+  ws['!cols']=hdr.map(()=>({wch:18}));
+  XLSX.utils.book_append_sheet(wb,ws,'FBM NET');
+  XLSX.writeFile(wb,'FBM_NET_Results.xlsx');
+  toast('Excel exported ✓');
+}
+
+// ── SAMPLE ──
+function dlSample(){
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([['Asin / SKU','Price'],['B08XYZ1234','24.99'],['B07ABC5678','39.99'],['B09DEF9012','15.49'],['SKU-UK-001','49.99'],['SKU-UK-002','12.99'],['B01GHI3456','34.50'],['SKU-UK-003','8.99'],['B03JKL7890','59.99']]);
+  ws['!cols']=[{wch:18},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws,'FBM Data');
+  XLSX.writeFile(wb,'FBM_Sample.xlsx');
+  toast('Sample downloaded ✓');
+}
+</script>
+</body>
+</html>
